@@ -1,0 +1,146 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum TaskStatus {
+  todo
+  in_progress
+  in_review
+  completed
+}
+
+enum TaskPriority {
+  high
+  medium
+  low
+}
+
+model UserProfile {
+  id        String   @id @db.Uuid
+  email     String   @unique
+  fullName  String   @map("full_name")
+  avatarUrl String?  @map("avatar_url")
+  role      String   @default("Product Member")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  projects    Project[]
+  tasks       Task[]
+  subtasks    Subtask[]
+  activities  ActivityHistory[]
+  preferences UserPreference?
+
+  @@map("user_profiles")
+}
+
+model Project {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String
+  color       String   @default("#4f46e5")
+  description String   @default("")
+  squad       String   @default("Product")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user  UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@index([userId])
+  @@map("projects")
+}
+
+model Task {
+  id               String       @id @default(uuid()) @db.Uuid
+  userId           String       @map("user_id") @db.Uuid
+  projectId        String       @map("project_id") @db.Uuid
+  code             String
+  title            String
+  description      String       @default("")
+  status           TaskStatus   @default(todo)
+  priority         TaskPriority @default(medium)
+  assigneeId       String       @default("me") @map("assignee_id")
+  assigneeName     String       @default("Me") @map("assignee_name")
+  assigneeInitials String       @default("ME") @map("assignee_initials")
+  assigneeColor    String       @default("#4f46e5") @map("assignee_color")
+  startDate        DateTime?    @map("start_date") @db.Date
+  dueDate          DateTime     @map("due_date") @db.Date
+  dueTime          String?      @map("due_time")
+  storyPoints      Int          @default(3) @map("story_points")
+  tags             String[]     @default([])
+  isMilestone      Boolean      @default(false) @map("is_milestone")
+  completedAt      DateTime?    @map("completed_at")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  user       UserProfile       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  subtasks   Subtask[]
+  activities ActivityHistory[]
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([userId, dueDate])
+  @@index([projectId])
+  @@map("tasks")
+}
+
+model Subtask {
+  id        String   @id @default(uuid()) @db.Uuid
+  taskId    String   @map("task_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String
+  completed Boolean  @default(false)
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  task Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@index([userId])
+  @@map("subtasks")
+}
+
+model ActivityHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  taskId      String?  @map("task_id") @db.Uuid
+  actorName   String   @map("actor_name")
+  action      String
+  targetTitle String   @map("target_title")
+  meta        String   @default("")
+  dotColor    String   @default("primary") @map("dot_color")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task Task?       @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("activity_history")
+}
+
+model UserPreference {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @unique @map("user_id") @db.Uuid
+  workspaceName      String   @default("Linear Space") @map("workspace_name")
+  sprintName         String   @default("Sprint 15") @map("sprint_name")
+  sprintDay          Int      @default(4) @map("sprint_day")
+  sprintTotalDays    Int      @default(10) @map("sprint_total_days")
+  sprintGoalTitle    String   @default("Sprint Goal: Core Launch") @map("sprint_goal_title")
+  sprintTargetPoints Int      @default(55) @map("sprint_target_points")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  user UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}

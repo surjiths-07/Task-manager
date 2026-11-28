@@ -1,0 +1,26 @@
+import { NextFunction, Request, Response } from 'express';
+import { z } from 'zod';
+
+export function validateBody(schema: z.ZodTypeAny) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      next(parsed.error);
+      return;
+    }
+    req.body = parsed.data;
+    next();
+  };
+}
+
+export function validateQuery(schema: z.ZodTypeAny) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const parsed = schema.safeParse(req.query);
+    if (!parsed.success) {
+      next(parsed.error);
+      return;
+    }
+    (req as Request & { validatedQuery?: unknown }).validatedQuery = parsed.data;
+    next();
+  };
+}
