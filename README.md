@@ -36,6 +36,7 @@ Express.js REST API (backend/)
 ```text
 Task Manager/
 ├── .env.example                 # Frontend environment template
+├── vercel.json                  # Vercel multi-service configuration (app + backend)
 ├── index.html
 ├── package.json
 ├── tailwind.config.js
@@ -75,7 +76,8 @@ Task Manager/
     │   ├── validators/          # Zod schemas
     │   ├── utils/               # AppError.ts, asyncHandler.ts, apiResponse.ts
     │   ├── app.ts
-    │   └── server.ts
+    │   ├── index.ts             # Vercel Express serverless entrypoint
+    │   └── server.ts            # Local standalone HTTP server
     └── tests/
         └── api.test.ts          # Automated API auth, validation & isolation tests
 ```
@@ -110,7 +112,7 @@ Copy `.env.example` to `.env`:
 ```env
 VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
-VITE_API_BASE_URL=http://localhost:4000/api
+VITE_API_BASE_URL=/api
 ```
 
 ### 2. Backend (`backend/.env`)
@@ -220,21 +222,25 @@ All endpoints under `/api` (except `/api/health`) require `Authorization: Bearer
 
 ## Deployment Instructions
 
-### One-Project Full-Stack Deploy on Vercel (Frontend + Express API)
+### One-Project Multi-Service Deploy on Vercel (`app` + `backend`)
 
-This repository is pre-configured for **single-project deployment on Vercel** via [vercel.json](file:///c:/Users/Surjith/Task%20Manager/vercel.json), [api/index.ts](file:///c:/Users/Surjith/Task%20Manager/api/index.ts), and [scripts/vercel-build.mjs](file:///c:/Users/Surjith/Task%20Manager/scripts/vercel-build.mjs).
+This repository is configured for **Vercel Multi-Service Deployment** via `vercel.json`:
 
-1. **Database first**: Run `cd backend && npx prisma migrate deploy` and execute [backend/prisma/rls_policies.sql](file:///c:/Users/Surjith/Task%20Manager/backend/prisma/rls_policies.sql) in the **Supabase SQL Editor**.
-2. **Import repository in Vercel** (Root Directory: `.`, Framework Preset: `Vite` — `vercel.json` automatically overrides the build command to `npm run vercel-build` and routes `/api/*` to the Express serverless function).
+- **`app` service** (`root: "."`, `framework: "vite"`): Builds the React SPA into `dist/` and handles client-side SPA routing (`/(.*) -> /index.html`).
+- **`backend` service** (`root: "backend"`, `framework: "express"`, `entrypoint: "src/index.ts"`): Generates Prisma Client, compiles TypeScript (`prisma generate && tsc`), bundles Prisma runtime files, and serves all `/api/*` routes.
+- **Public routing**: `/api/(.*)` → `backend`, `/(.*)` → `app`. No internal service bindings are needed.
+
+1. **Database first**: Run `cd backend && npx prisma migrate deploy` and execute `backend/prisma/rls_policies.sql` in the **Supabase SQL Editor**.
+2. **Import repository in Vercel** (Root Directory: `.` — `vercel.json` configures both services automatically).
 3. **Add Environment Variables in Vercel Project Settings**:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
    - `VITE_API_BASE_URL` = `/api`
    - `SUPABASE_URL`
    - `SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` *(optional)*
    - `DATABASE_URL` (Supabase pooled connection string with `?pgbouncer=true`)
-   - `DIRECT_URL` (Supabase direct connection string)
+   - `DIRECT_URL` (Supabase direct/session connection string on port `5432`, required for `prisma generate`)
    - `CORS_ORIGIN` = `https://your-app.vercel.app`
-4. **Deploy** (or run `npx vercel --prod` via Vercel CLI). Visit `/api/health` on your deployed domain to verify `supabaseConfigured: true` and `databaseConfigured: true`.
-5. **Supabase Auth Redirect URL**: In **Supabase → Authentication → URL Configuration**, add `https://your-app.vercel.app/**` to Redirect URLs (required for OAuth / email links).
+4. **Deploy**: Visit `/api/health` on your deployed domain to verify `supabaseConfigured: true` and `databaseConfigured: true`.
+5. **Supabase Auth Redirect URL**: In **Supabase → Authentication → URL Configuration**, add `https://your-app.vercel.app/**` to Redirect URLs (required for OAuth / email confirmation links).

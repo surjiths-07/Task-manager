@@ -1,9 +1,7 @@
 import axios from 'axios';
 import { supabase } from './supabase';
 
-const baseURL =
-  import.meta.env.VITE_API_BASE_URL?.trim() ||
-  (import.meta.env.PROD ? '/api' : 'http://localhost:4000/api');
+const baseURL = import.meta.env.VITE_API_BASE_URL?.trim() || '/api';
 
 export const apiClient = axios.create({
   baseURL,
